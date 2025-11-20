@@ -1,0 +1,39 @@
+const std = @import("std");
+const mem = std.mem;
+
+/// Identifies where a hash is used, so that a value computed for one place can't be reused in another.
+pub const Address = struct {
+    pub const Type = enum(u32) {
+        wots_hash = 0,
+        wots_pk = 1,
+        hashtree = 2,
+        fors_tree = 3,
+        fors_roots = 4,
+        wots_prf = 5,
+        fors_prf = 6,
+    };
+
+    bytes: [32]u8,
+
+    pub fn tree(layer: u32, index: u64) Address {
+        var adrs: Address = .{ .bytes = @splat(0) };
+        mem.writeInt(u32, adrs.bytes[0..4], layer, .big);
+        mem.writeInt(u96, adrs.bytes[4..16], index, .big);
+        return adrs.withType(.hashtree);
+    }
+
+    /// Address of a key pair that belongs to this tree.
+    pub fn keyPair(self: Address, addr_type: Type, index: u32) Address {
+        var adrs = self.withType(addr_type);
+        mem.writeInt(u32, adrs.bytes[20..24], index, .big);
+        return adrs;
+    }
+
+    /// Same tree and key pair, but for a different purpose.
+    pub fn withType(self: Address, addr_type: Type) Address {
+        var adrs = self;
+        mem.writeInt(u32, adrs.bytes[16..20], @backingInt(addr_type), .big);
+        @memset(adrs.bytes[24..32], 0);
+        return adrs;
+    }
+};

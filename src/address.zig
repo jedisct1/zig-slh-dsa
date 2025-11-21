@@ -36,4 +36,9 @@ pub const Address = struct {
         @memset(adrs.bytes[24..32], 0);
         return adrs;
     }
+
+    /// Shorter encoding used with SHA-2.
+    pub fn compressed(self: *const Address) [22]u8 {
+        return self.bytes[3..4].* ++ self.bytes[8..16].* ++ self.bytes[19..32].*;
+    }
 };

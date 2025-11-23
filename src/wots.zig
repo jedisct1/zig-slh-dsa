@@ -29,6 +29,16 @@ pub fn Wots(comptime p: Params) type {
             return signDigits(ctx, toDigits(msg), sk_seed, adrs);
         }
 
+        pub fn pkFromSig(ctx: *const Hash, sig: *const Signature, msg: *const [p.n]u8, adrs: Address) [p.n]u8 {
+            var chain_adrs = adrs;
+            var ends: Signature = undefined;
+            for (&ends, sig, toDigits(msg), 0..) |*end, start, digit, i| {
+                chain_adrs.setChainAddress(@intCast(i));
+                end.* = chain(ctx, start, digit, max_digit, chain_adrs);
+            }
+            return ctx.tL(adrs.withType(.wots_pk), @ptrCast(&ends));
+        }
+
         fn signDigits(ctx: *const Hash, digits: [len]Digit, sk_seed: *const [p.n]u8, adrs: Address) Signature {
             var sk_adrs = adrs.withType(.wots_prf);
             var chain_adrs = adrs;

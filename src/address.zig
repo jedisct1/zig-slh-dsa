@@ -37,6 +37,14 @@ pub const Address = struct {
         return adrs;
     }
 
+    pub fn setChainAddress(self: *Address, chain: u32) void {
+        mem.writeInt(u32, self.bytes[24..28], chain, .big);
+    }
+
+    pub fn setHashAddress(self: *Address, hash: u32) void {
+        mem.writeInt(u32, self.bytes[28..32], hash, .big);
+    }
+
     /// Shorter encoding used with SHA-2.
     pub fn compressed(self: *const Address) [22]u8 {
         return self.bytes[3..4].* ++ self.bytes[8..16].* ++ self.bytes[19..32].*;

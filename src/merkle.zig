@@ -19,5 +19,25 @@ pub fn Merkle(comptime p: Params) type {
             node_adrs.setTreeIndex(index);
             return ctx.tL(node_adrs, &(left ++ right));
         }
+
+        /// Everything needed to recompute the root from a single leaf.
+        pub fn authPath(comptime leaf: Leaf, ctx: *const Hash, sk_seed: *const [p.n]u8, index: u32, adrs: Address, path: [][p.n]u8) void {
+            for (path, 0..) |*sibling, height| {
+                sibling.* = node(leaf, ctx, sk_seed, (index >> @intCast(height)) ^ 1, @intCast(height), adrs);
+            }
+        }
+
+        pub fn rootFromPath(ctx: *const Hash, leaf: [p.n]u8, index: u32, path: []const [p.n]u8, adrs: Address) [p.n]u8 {
+            var node_adrs = adrs;
+            var current = leaf;
+            for (path, 0..) |sibling, height| {
+                node_adrs.setTreeHeight(@intCast(height + 1));
+                node_adrs.setTreeIndex(index >> @intCast(height + 1));
+
+                const is_right = (index >> @intCast(height)) & 1 != 0;
+                current = ctx.tL(node_adrs, &(if (is_right) sibling ++ current else current ++ sibling));
+            }
+            return current;
+        }
     };
 }

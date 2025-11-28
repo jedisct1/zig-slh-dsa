@@ -45,6 +45,14 @@ pub const Address = struct {
         mem.writeInt(u32, self.bytes[28..32], hash, .big);
     }
 
+    pub fn setTreeHeight(self: *Address, height: u32) void {
+        mem.writeInt(u32, self.bytes[24..28], height, .big);
+    }
+
+    pub fn setTreeIndex(self: *Address, index: u32) void {
+        mem.writeInt(u32, self.bytes[28..32], index, .big);
+    }
+
     /// Shorter encoding used with SHA-2.
     pub fn compressed(self: *const Address) [22]u8 {
         return self.bytes[3..4].* ++ self.bytes[8..16].* ++ self.bytes[19..32].*;

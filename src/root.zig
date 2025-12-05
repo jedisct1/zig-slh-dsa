@@ -3,5 +3,6 @@
 //! It only relies on hash functions. Keys are tiny, but signatures are large and slow to make.
 
 test {
+    _ = @import("fors.zig");
     _ = @import("wots.zig");
 }

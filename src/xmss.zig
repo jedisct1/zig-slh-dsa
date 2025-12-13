@@ -1,3 +1,6 @@
+const std = @import("std");
+const timing_safe = std.crypto.timing_safe;
+
 const Address = @import("address.zig").Address;
 const HashContext = @import("hash.zig").HashContext;
 const Params = @import("params.zig").Params;
@@ -37,6 +40,18 @@ pub fn Xmss(comptime p: Params) type {
                 index = @truncate(tree);
                 tree >>= height;
             }
+        }
+
+        pub fn verify(ctx: *const Hash, msg: *const [p.n]u8, sig: *const Signature, tree_index: TreeIndex, leaf_index: LeafIndex, pk_root: *const [p.n]u8) bool {
+            var tree: u64 = tree_index;
+            var index = leaf_index;
+            var current = msg.*;
+            for (sig, 0..) |*layer_sig, layer| {
+                current = layerRoot(ctx, layer_sig, &current, index, .tree(@intCast(layer), tree));
+                index = @truncate(tree);
+                tree >>= height;
+            }
+            return timing_safe.eql([p.n]u8, current, pk_root.*);
         }
 
         fn layerRoot(ctx: *const Hash, sig: *const LayerSignature, msg: *const [p.n]u8, index: LeafIndex, adrs: Address) [p.n]u8 {

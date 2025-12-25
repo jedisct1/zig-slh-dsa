@@ -1,9 +1,17 @@
+const std = @import("std");
+const mem = std.mem;
+
+const Address = @import("address.zig").Address;
+const HashContext = @import("hash.zig").HashContext;
 const Params = @import("params.zig").Params;
+const fors = @import("fors.zig");
 const xmss = @import("xmss.zig");
 
 pub fn SlhDsa(comptime p: Params) type {
     return struct {
         const Self = @This();
+        const Hash = HashContext(p);
+        const Fors = fors.Fors(p);
         const Xmss = xmss.Xmss(p);
 
         pub const seed_length: usize = 3 * p.n;
@@ -40,6 +48,22 @@ pub fn SlhDsa(comptime p: Params) type {
             }
         };
 
+        pub const Signature = struct {
+            pub const encoded_length: usize = @sizeOf(Parts);
+
+            const Parts = extern struct { r: [p.n]u8, fors: Fors.Signature, xmss: Xmss.Signature };
+
+            bytes: [encoded_length]u8,
+
+            pub fn toBytes(self: Signature) [encoded_length]u8 {
+                return self.bytes;
+            }
+
+            pub fn fromBytes(bytes: [encoded_length]u8) Signature {
+                return .{ .bytes = bytes };
+            }
+        };
+
         pub const KeyPair = struct {
             pub const seed_length = Self.seed_length;
 
@@ -51,6 +75,50 @@ pub fn SlhDsa(comptime p: Params) type {
                 const pk_root = Xmss.root(&.init(seed[2 * p.n ..]), seed[0..p.n]);
                 const secret_key: SecretKey = .{ .bytes = seed ++ pk_root };
                 return .{ .public_key = secret_key.publicKey(), .secret_key = secret_key };
+            }
+
+            pub fn sign(kp: KeyPair, msg: []const u8) Signature {
+                const sk_seed = kp.secret_key.bytes[0..p.n];
+                const sk_prf = kp.secret_key.bytes[p.n..][0..p.n];
+                const pk_seed = kp.secret_key.bytes[2 * p.n ..][0..p.n];
+                const pk_root = kp.secret_key.bytes[3 * p.n ..];
+                const ctx: Hash = .init(pk_seed);
+                const m: []const []const u8 = &.{ &.{ 0, 0 }, msg };
+
+                var sig: Signature = undefined;
+                const parts = mem.bytesAsValue(Signature.Parts, &sig.bytes);
+                parts.r = Hash.prfMsg(sk_prf, pk_seed, m);
+
+                const digest: Digest = .init(&ctx, &parts.r, pk_root, m);
+                Fors.sign(&ctx, &digest.md, sk_seed, digest.address(), &parts.fors);
+                const fors_pk = Fors.pkFromSig(&ctx, &parts.fors, &digest.md, digest.address());
+                Xmss.sign(&ctx, &fors_pk, sk_seed, digest.tree, digest.leaf, &parts.xmss);
+                return sig;
+            }
+        };
+
+        /// The message digest to sign, and which of the many FORS keys to sign it with.
+        const Digest = struct {
+            md: [Fors.digest_length]u8,
+            tree: Xmss.TreeIndex,
+            leaf: Xmss.LeafIndex,
+
+            fn init(ctx: *const Hash, r: *const [p.n]u8, pk_root: *const [p.n]u8, m: []const []const u8) Digest {
+                const tree_start = Fors.digest_length;
+                const leaf_start = tree_start + @divCeil(@bitSizeOf(Xmss.TreeIndex), 8);
+                const end = leaf_start + @divCeil(@bitSizeOf(Xmss.LeafIndex), 8);
+
+                var bytes: [end]u8 = undefined;
+                ctx.hMsg(r, pk_root, m, &bytes);
+                return .{
+                    .md = bytes[0..tree_start].*,
+                    .tree = @truncate(mem.readVarInt(u64, bytes[tree_start..leaf_start], .big)),
+                    .leaf = @truncate(mem.readVarInt(u64, bytes[leaf_start..], .big)),
+                };
+            }
+
+            fn address(self: Digest) Address {
+                return Address.tree(0, self.tree).keyPair(.fors_tree, self.leaf);
             }
         };
     };

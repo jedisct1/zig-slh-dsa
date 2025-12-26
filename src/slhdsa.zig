@@ -1,11 +1,15 @@
 const std = @import("std");
+const crypto = std.crypto;
 const mem = std.mem;
+const testing = std.testing;
 
 const Address = @import("address.zig").Address;
 const HashContext = @import("hash.zig").HashContext;
 const Params = @import("params.zig").Params;
 const fors = @import("fors.zig");
 const xmss = @import("xmss.zig");
+
+const SignatureVerificationError = crypto.errors.SignatureVerificationError;
 
 pub fn SlhDsa(comptime p: Params) type {
     return struct {
@@ -61,6 +65,18 @@ pub fn SlhDsa(comptime p: Params) type {
 
             pub fn fromBytes(bytes: [encoded_length]u8) Signature {
                 return .{ .bytes = bytes };
+            }
+
+            pub fn verify(self: Signature, msg: []const u8, public_key: PublicKey) SignatureVerificationError!void {
+                const ctx: Hash = .init(public_key.bytes[0..p.n]);
+                const pk_root = public_key.bytes[p.n..];
+                const parts = mem.bytesAsValue(Parts, &self.bytes);
+
+                const digest: Digest = .init(&ctx, &parts.r, pk_root, &.{ &.{ 0, 0 }, msg });
+                const fors_pk = Fors.pkFromSig(&ctx, &parts.fors, &digest.md, digest.address());
+                if (!Xmss.verify(&ctx, &fors_pk, &parts.xmss, digest.tree, digest.leaf, pk_root)) {
+                    return error.SignatureVerificationFailed;
+                }
             }
         };
 
@@ -122,4 +138,12 @@ pub fn SlhDsa(comptime p: Params) type {
             }
         };
     };
+}
+
+test "sign and verify" {
+    const S = SlhDsa(.sha2_128s);
+    const kp = S.KeyPair.generateDeterministic(@splat(0x42));
+    const sig = kp.sign("message");
+    try sig.verify("message", kp.public_key);
+    try testing.expectError(error.SignatureVerificationFailed, sig.verify("another message", kp.public_key));
 }

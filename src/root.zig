@@ -4,5 +4,6 @@
 
 test {
     _ = @import("fors.zig");
+    _ = @import("slhdsa.zig");
     _ = @import("wots.zig");
 }

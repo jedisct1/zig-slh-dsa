@@ -1,4 +1,5 @@
 const std = @import("std");
+const Io = std.Io;
 const crypto = std.crypto;
 const mem = std.mem;
 const testing = std.testing;
@@ -86,6 +87,12 @@ pub fn SlhDsa(comptime p: Params) type {
             public_key: PublicKey,
             secret_key: SecretKey,
 
+            pub fn generate(io: Io) KeyPair {
+                var seed: [Self.seed_length]u8 = undefined;
+                io.random(&seed);
+                return generateDeterministic(seed);
+            }
+
             /// The seed must be random and kept secret, as it's all that's needed to recreate the key pair.
             pub fn generateDeterministic(seed: [Self.seed_length]u8) KeyPair {
                 const pk_root = Xmss.root(&.init(seed[2 * p.n ..]), seed[0..p.n]);
@@ -146,4 +153,11 @@ test "sign and verify" {
     const sig = kp.sign("message");
     try sig.verify("message", kp.public_key);
     try testing.expectError(error.SignatureVerificationFailed, sig.verify("another message", kp.public_key));
+}
+
+test "random key and long message" {
+    const S = SlhDsa(.sha2_128f);
+    const kp = S.KeyPair.generate(testing.io);
+    const msg: [70000]u8 = @splat(0xab);
+    try kp.sign(&msg).verify(&msg, kp.public_key);
 }

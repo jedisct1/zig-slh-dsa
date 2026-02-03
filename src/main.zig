@@ -8,7 +8,7 @@ pub fn main(init: std.process.Init) !void {
     const kp = Scheme.KeyPair.generate(io);
 
     const sign_start = Io.Clock.Timestamp.now(io, .awake);
-    const sig = kp.sign(message);
+    const sig = kp.sign(message, null);
     const sign_time = sign_start.untilNow(io);
 
     const verify_start = Io.Clock.Timestamp.now(io, .awake);

@@ -19,6 +19,7 @@ pub fn SlhDsa(comptime p: Params) type {
         const Fors = fors.Fors(p);
         const Xmss = xmss.Xmss(p);
 
+        pub const noise_length: usize = p.n;
         pub const seed_length: usize = 3 * p.n;
 
         pub const PublicKey = struct {
@@ -100,7 +101,8 @@ pub fn SlhDsa(comptime p: Params) type {
                 return .{ .public_key = secret_key.publicKey(), .secret_key = secret_key };
             }
 
-            pub fn sign(kp: KeyPair, msg: []const u8) Signature {
+            /// Pass random bytes as noise to better resist side-channel and fault attacks, or null to always get the same signature for a given message.
+            pub fn sign(kp: KeyPair, msg: []const u8, noise: ?[noise_length]u8) Signature {
                 const sk_seed = kp.secret_key.bytes[0..p.n];
                 const sk_prf = kp.secret_key.bytes[p.n..][0..p.n];
                 const pk_seed = kp.secret_key.bytes[2 * p.n ..][0..p.n];
@@ -110,7 +112,7 @@ pub fn SlhDsa(comptime p: Params) type {
 
                 var sig: Signature = undefined;
                 const parts = mem.bytesAsValue(Signature.Parts, &sig.bytes);
-                parts.r = Hash.prfMsg(sk_prf, pk_seed, m);
+                parts.r = Hash.prfMsg(sk_prf, &(noise orelse pk_seed.*), m);
 
                 const digest: Digest = .init(&ctx, &parts.r, pk_root, m);
                 Fors.sign(&ctx, &digest.md, sk_seed, digest.address(), &parts.fors);
@@ -150,7 +152,7 @@ pub fn SlhDsa(comptime p: Params) type {
 test "sign and verify" {
     const S = SlhDsa(.sha2_128s);
     const kp = S.KeyPair.generateDeterministic(@splat(0x42));
-    const sig = kp.sign("message");
+    const sig = kp.sign("message", @splat(0x55));
     try sig.verify("message", kp.public_key);
     try testing.expectError(error.SignatureVerificationFailed, sig.verify("another message", kp.public_key));
 }
@@ -159,5 +161,5 @@ test "random key and long message" {
     const S = SlhDsa(.sha2_128f);
     const kp = S.KeyPair.generate(testing.io);
     const msg: [70000]u8 = @splat(0xab);
-    try kp.sign(&msg).verify(&msg, kp.public_key);
+    try kp.sign(&msg, null).verify(&msg, kp.public_key);
 }

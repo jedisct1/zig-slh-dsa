@@ -10,6 +10,7 @@ const Params = @import("params.zig").Params;
 const fors = @import("fors.zig");
 const xmss = @import("xmss.zig");
 
+const ContextTooLongError = crypto.errors.ContextTooLongError;
 const SignatureVerificationError = crypto.errors.SignatureVerificationError;
 
 pub fn SlhDsa(comptime p: Params) type {
@@ -70,11 +71,18 @@ pub fn SlhDsa(comptime p: Params) type {
             }
 
             pub fn verify(self: Signature, msg: []const u8, public_key: PublicKey) SignatureVerificationError!void {
+                return self.verifyWithContext(msg, public_key, "");
+            }
+
+            /// The context must be the one that was used to sign the message.
+            pub fn verifyWithContext(self: Signature, msg: []const u8, public_key: PublicKey, context: []const u8) SignatureVerificationError!void {
+                if (context.len > 255) return error.SignatureVerificationFailed;
+
                 const ctx: Hash = .init(public_key.bytes[0..p.n]);
                 const pk_root = public_key.bytes[p.n..];
                 const parts = mem.bytesAsValue(Parts, &self.bytes);
 
-                const digest: Digest = .init(&ctx, &parts.r, pk_root, &.{ &.{ 0, 0 }, msg });
+                const digest: Digest = .init(&ctx, &parts.r, pk_root, &.{ &.{ 0, @intCast(context.len) }, context, msg });
                 const fors_pk = Fors.pkFromSig(&ctx, &parts.fors, &digest.md, digest.address());
                 if (!Xmss.verify(&ctx, &fors_pk, &parts.xmss, digest.tree, digest.leaf, pk_root)) {
                     return error.SignatureVerificationFailed;
@@ -103,12 +111,22 @@ pub fn SlhDsa(comptime p: Params) type {
 
             /// Pass random bytes as noise to better resist side-channel and fault attacks, or null to always get the same signature for a given message.
             pub fn sign(kp: KeyPair, msg: []const u8, noise: ?[noise_length]u8) Signature {
+                return kp.signWithContext(msg, noise, "") catch unreachable;
+            }
+
+            /// Same as `sign`, but the signature is only valid for the given context.
+            /// This prevents a signature made for one purpose from being accepted for another.
+            ///
+            /// The context can be up to 255 bytes long.
+            pub fn signWithContext(kp: KeyPair, msg: []const u8, noise: ?[noise_length]u8, context: []const u8) ContextTooLongError!Signature {
+                if (context.len > 255) return error.ContextTooLong;
+
                 const sk_seed = kp.secret_key.bytes[0..p.n];
                 const sk_prf = kp.secret_key.bytes[p.n..][0..p.n];
                 const pk_seed = kp.secret_key.bytes[2 * p.n ..][0..p.n];
                 const pk_root = kp.secret_key.bytes[3 * p.n ..];
                 const ctx: Hash = .init(pk_seed);
-                const m: []const []const u8 = &.{ &.{ 0, 0 }, msg };
+                const m: []const []const u8 = &.{ &.{ 0, @intCast(context.len) }, context, msg };
 
                 var sig: Signature = undefined;
                 const parts = mem.bytesAsValue(Signature.Parts, &sig.bytes);
@@ -157,9 +175,15 @@ test "sign and verify" {
     try testing.expectError(error.SignatureVerificationFailed, sig.verify("another message", kp.public_key));
 }
 
-test "random key and long message" {
+test "random key, long message and context" {
     const S = SlhDsa(.sha2_128f);
     const kp = S.KeyPair.generate(testing.io);
     const msg: [70000]u8 = @splat(0xab);
-    try kp.sign(&msg, null).verify(&msg, kp.public_key);
+    const long_context: [256]u8 = @splat(0x01);
+
+    const sig = try kp.signWithContext(&msg, null, "context");
+    try sig.verifyWithContext(&msg, kp.public_key, "context");
+    try testing.expectError(error.SignatureVerificationFailed, sig.verify(&msg, kp.public_key));
+    try testing.expectError(error.SignatureVerificationFailed, sig.verifyWithContext(&msg, kp.public_key, &long_context));
+    try testing.expectError(error.ContextTooLong, kp.signWithContext(&msg, null, &long_context));
 }

@@ -7,6 +7,10 @@ pub const SlhDsa = @import("slhdsa.zig").SlhDsa;
 
 pub const SlhDsaSha2_128s = SlhDsa(.sha2_128s);
 pub const SlhDsaSha2_128f = SlhDsa(.sha2_128f);
+pub const SlhDsaSha2_192s = SlhDsa(.sha2_192s);
+pub const SlhDsaSha2_192f = SlhDsa(.sha2_192f);
+pub const SlhDsaSha2_256s = SlhDsa(.sha2_256s);
+pub const SlhDsaSha2_256f = SlhDsa(.sha2_256f);
 
 test {
     _ = @import("fors.zig");

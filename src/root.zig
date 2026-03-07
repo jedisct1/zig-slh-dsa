@@ -15,5 +15,6 @@ pub const SlhDsaSha2_256f = SlhDsa(.sha2_256f);
 test {
     _ = @import("fors.zig");
     _ = @import("slhdsa.zig");
+    _ = @import("test_kat.zig");
     _ = @import("wots.zig");
 }

@@ -12,6 +12,13 @@ pub const SlhDsaSha2_192f = SlhDsa(.sha2_192f);
 pub const SlhDsaSha2_256s = SlhDsa(.sha2_256s);
 pub const SlhDsaSha2_256f = SlhDsa(.sha2_256f);
 
+pub const SlhDsaShake_128s = SlhDsa(.shake_128s);
+pub const SlhDsaShake_128f = SlhDsa(.shake_128f);
+pub const SlhDsaShake_192s = SlhDsa(.shake_192s);
+pub const SlhDsaShake_192f = SlhDsa(.shake_192f);
+pub const SlhDsaShake_256s = SlhDsa(.shake_256s);
+pub const SlhDsaShake_256f = SlhDsa(.shake_256f);
+
 test {
     _ = @import("fors.zig");
     _ = @import("slhdsa.zig");

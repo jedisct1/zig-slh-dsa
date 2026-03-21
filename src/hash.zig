@@ -2,12 +2,20 @@ const std = @import("std");
 const crypto = std.crypto;
 const mem = std.mem;
 const sha2 = crypto.hash.sha2;
+const sha3 = crypto.hash.sha3;
 
 const Address = @import("address.zig").Address;
 const Params = @import("params.zig").Params;
 
 /// The hash functions of a parameter set, bound to the public seed of a key.
 pub fn HashContext(comptime p: Params) type {
+    return switch (p.hash_type) {
+        .sha2 => Sha2Context(p),
+        .shake => ShakeContext(p),
+    };
+}
+
+fn Sha2Context(comptime p: Params) type {
     const Sha256 = sha2.Sha256;
     const Sha2 = if (p.n == 16) Sha256 else sha2.Sha512;
     const Hmac = crypto.auth.hmac.Hmac(Sha2);
@@ -63,6 +71,49 @@ pub fn HashContext(comptime p: Params) type {
                 @memcpy(rest[0..len], block[0..len]);
                 rest = rest[len..];
             }
+        }
+    };
+}
+
+fn ShakeContext(comptime p: Params) type {
+    return struct {
+        const Self = @This();
+
+        pk_seed: [p.n]u8,
+
+        pub fn init(pk_seed: *const [p.n]u8) Self {
+            return .{ .pk_seed = pk_seed.* };
+        }
+
+        pub const f = tL;
+
+        pub fn tL(self: *const Self, adrs: Address, m: []const u8) [p.n]u8 {
+            var hasher = sha3.Shake256.init(.{});
+            hasher.update(&self.pk_seed);
+            hasher.update(&adrs.bytes);
+            hasher.update(m);
+            var out: [p.n]u8 = undefined;
+            hasher.squeeze(&out);
+            return out;
+        }
+
+        pub fn prfMsg(sk_prf: *const [p.n]u8, opt_rand: *const [p.n]u8, m: []const []const u8) [p.n]u8 {
+            var hasher = sha3.Shake256.init(.{});
+            hasher.update(sk_prf);
+            hasher.update(opt_rand);
+            for (m) |part| hasher.update(part);
+            var out: [p.n]u8 = undefined;
+            hasher.squeeze(&out);
+            return out;
+        }
+
+        pub fn hMsg(self: *const Self, r: *const [p.n]u8, pk_root: *const [p.n]u8, m: []const []const u8, out: []u8) void {
+            var hasher = sha3.Shake256.init(.{});
+            hasher.update(r);
+            hasher.update(&self.pk_seed);
+            hasher.update(pk_root);
+            for (m) |part| hasher.update(part);
+            hasher.squeeze(out);
         }
     };
 }

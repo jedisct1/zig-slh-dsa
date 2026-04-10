@@ -105,7 +105,10 @@ pub fn SlhDsa(comptime p: Params) type {
             /// The seed must be random and kept secret, as it's all that's needed to recreate the key pair.
             pub fn generateDeterministic(seed: [Self.seed_length]u8) KeyPair {
                 const pk_root = Xmss.root(&.init(seed[2 * p.n ..]), seed[0..p.n]);
-                const secret_key: SecretKey = .{ .bytes = seed ++ pk_root };
+                return .fromSecretKey(.{ .bytes = seed ++ pk_root });
+            }
+
+            pub fn fromSecretKey(secret_key: SecretKey) KeyPair {
                 return .{ .public_key = secret_key.publicKey(), .secret_key = secret_key };
             }
 

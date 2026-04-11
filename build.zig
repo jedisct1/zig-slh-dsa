@@ -24,4 +24,15 @@ pub fn build(b: *std.Build) void {
 
     const tests = b.addTest(.{ .root_module = mod });
     b.step("test", "Run the unit tests").dependOn(&b.addRunArtifact(tests).step);
+
+    const acvp = b.addExecutable(.{
+        .name = "test_acvp",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("src/test_acvp.zig"),
+            .target = target,
+            .optimize = optimize,
+        }),
+    });
+    const run_sig_gen = b.addRunArtifact(acvp);
+    b.step("test-acvp", "Run the NIST ACVP sigGen vectors").dependOn(&run_sig_gen.step);
 }

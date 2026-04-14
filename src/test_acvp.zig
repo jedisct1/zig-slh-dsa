@@ -22,6 +22,8 @@ const param_sets = .{
     .{ "SLH-DSA-SHAKE-256f", Params.shake_256f },
 };
 
+const Suite = enum { sigGen, sigVer };
+
 const Vectors = struct {
     testGroups: []const Group,
 
@@ -36,17 +38,26 @@ const Vectors = struct {
     const Case = struct {
         tcId: u32,
         sk: []const u8 = "",
+        pk: []const u8 = "",
         message: []const u8 = "",
         context: []const u8 = "",
         signature: []const u8 = "",
+        testPassed: bool = false,
     };
 };
 
 pub fn main(init: std.process.Init) !void {
     const arena = init.arena.allocator();
 
-    const prompt = try load(init.io, arena, "prompt");
-    const expected = try load(init.io, arena, "expected");
+    var args = try init.minimal.args.iterateAllocator(arena);
+    _ = args.skip();
+    const suite = std.meta.stringToEnum(Suite, args.next() orelse "") orelse {
+        std.debug.print("Tell which vectors to run: sigGen or sigVer\n", .{});
+        return error.InvalidArguments;
+    };
+
+    const prompt = try load(init.io, arena, suite, "prompt");
+    const expected = try load(init.io, arena, suite, "expected");
 
     var passed: usize = 0;
     var failed: usize = 0;
@@ -56,7 +67,7 @@ pub fn main(init: std.process.Init) !void {
         std.debug.print("{s}: {} vectors\n", .{ group.parameterSet, group.tests.len });
         for (group.tests, expected_group.tests) |case, expected_case| {
             assert(case.tcId == expected_case.tcId);
-            if (try check(arena, group.parameterSet, case, expected_case)) {
+            if (try check(arena, suite, group.parameterSet, case, expected_case)) {
                 passed += 1;
             } else {
                 std.debug.print("  tcId={}: FAIL\n", .{case.tcId});
@@ -68,16 +79,19 @@ pub fn main(init: std.process.Init) !void {
     if (failed > 0) return error.TestFailed;
 }
 
-fn load(io: Io, arena: mem.Allocator, kind: []const u8) !Vectors {
-    const path = try fmt.allocPrint(arena, "tmp/acvp/sigGen_{s}.json", .{kind});
+fn load(io: Io, arena: mem.Allocator, suite: Suite, kind: []const u8) !Vectors {
+    const path = try fmt.allocPrint(arena, "tmp/acvp/{t}_{s}.json", .{ suite, kind });
     const json = try Io.Dir.cwd().readFileAlloc(io, path, arena, .unlimited);
     return std.json.parseFromSliceLeaky(Vectors, arena, json, .{ .ignore_unknown_fields = true });
 }
 
-fn check(arena: mem.Allocator, param_set: []const u8, case: Vectors.Case, expected: Vectors.Case) !bool {
+fn check(arena: mem.Allocator, suite: Suite, param_set: []const u8, case: Vectors.Case, expected: Vectors.Case) !bool {
     inline for (param_sets) |entry| {
         if (mem.eql(u8, param_set, entry[0])) {
-            return checkSign(SlhDsa(entry[1]), arena, case, expected);
+            return switch (suite) {
+                .sigGen => checkSign(SlhDsa(entry[1]), arena, case, expected),
+                .sigVer => checkVerify(SlhDsa(entry[1]), arena, case, expected),
+            };
         }
     }
     return error.UnknownParameterSet;
@@ -89,6 +103,18 @@ fn checkSign(comptime S: type, arena: mem.Allocator, case: Vectors.Case, expecte
 
     const sig = try S.KeyPair.fromSecretKey(sk).signWithContext(try unhex(arena, case.message), null, try unhex(arena, case.context));
     return mem.eql(u8, &sig.bytes, try unhex(arena, expected.signature));
+}
+
+fn checkVerify(comptime S: type, arena: mem.Allocator, case: Vectors.Case, expected: Vectors.Case) !bool {
+    if (case.signature.len != 2 * S.Signature.encoded_length) return !expected.testPassed;
+
+    var pk: S.PublicKey = undefined;
+    _ = try fmt.hexToBytes(&pk.bytes, case.pk);
+    var sig: S.Signature = undefined;
+    _ = try fmt.hexToBytes(&sig.bytes, case.signature);
+
+    const valid = if (sig.verifyWithContext(try unhex(arena, case.message), pk, try unhex(arena, case.context))) true else |_| false;
+    return valid == expected.testPassed;
 }
 
 fn unhex(arena: mem.Allocator, hex: []const u8) ![]u8 {

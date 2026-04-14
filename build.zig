@@ -34,5 +34,10 @@ pub fn build(b: *std.Build) void {
         }),
     });
     const run_sig_gen = b.addRunArtifact(acvp);
+    run_sig_gen.addArg("sigGen");
     b.step("test-acvp", "Run the NIST ACVP sigGen vectors").dependOn(&run_sig_gen.step);
+
+    const run_sig_ver = b.addRunArtifact(acvp);
+    run_sig_ver.addArg("sigVer");
+    b.step("test-sigver", "Run the NIST ACVP sigVer vectors").dependOn(&run_sig_ver.step);
 }

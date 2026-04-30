@@ -55,6 +55,7 @@ pub fn main(init: std.process.Init) !void {
         std.debug.print("Tell which vectors to run: sigGen or sigVer\n", .{});
         return error.InvalidArguments;
     };
+    const max_tests_per_group = if (args.next()) |arg| try fmt.parseInt(usize, arg, 10) else std.math.maxInt(usize);
 
     const prompt = try load(init.io, arena, suite, "prompt");
     const expected = try load(init.io, arena, suite, "expected");
@@ -64,8 +65,9 @@ pub fn main(init: std.process.Init) !void {
     for (prompt.testGroups, expected.testGroups) |group, expected_group| {
         if (!mem.eql(u8, group.preHash, "pure") or !mem.eql(u8, group.signatureInterface, "external") or !group.deterministic) continue;
 
-        std.debug.print("{s}: {} vectors\n", .{ group.parameterSet, group.tests.len });
-        for (group.tests, expected_group.tests) |case, expected_case| {
+        const count = @min(group.tests.len, max_tests_per_group);
+        std.debug.print("{s}: {} of {} vectors\n", .{ group.parameterSet, count, group.tests.len });
+        for (group.tests[0..count], expected_group.tests[0..count]) |case, expected_case| {
             assert(case.tcId == expected_case.tcId);
             if (try check(arena, suite, group.parameterSet, case, expected_case)) {
                 passed += 1;

@@ -1,3 +1,6 @@
+const std = @import("std");
+const timing_safe = std.crypto.timing_safe;
+
 const Address = @import("address.zig").Address;
 const HashContext = @import("hash.zig").HashContext;
 const Params = @import("params.zig").Params;
@@ -34,8 +37,10 @@ pub fn Merkle(comptime p: Params) type {
                 node_adrs.setTreeHeight(@intCast(height + 1));
                 node_adrs.setTreeIndex(index >> @intCast(height + 1));
 
-                const is_right = (index >> @intCast(height)) & 1 != 0;
-                current = ctx.tL(node_adrs, &(if (is_right) sibling ++ current else current ++ sibling));
+                var left = current;
+                var right = sibling;
+                timing_safe.conditionalSwap([p.n]u8, .fromBool((index >> @intCast(height)) & 1 != 0), &left, &right);
+                current = ctx.tL(node_adrs, &(left ++ right));
             }
             return current;
         }

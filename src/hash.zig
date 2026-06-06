@@ -24,24 +24,37 @@ fn Sha2Context(comptime p: Params) type {
         const Self = @This();
 
         pk_seed: [p.n]u8,
+        // Almost every hash starts with the padded seed, so we only process it once.
+        seeded_sha256: Sha256,
+        seeded_sha2: Sha2,
 
         pub fn init(pk_seed: *const [p.n]u8) Self {
-            return .{ .pk_seed = pk_seed.* };
+            return .{
+                .pk_seed = pk_seed.*,
+                .seeded_sha256 = seeded(Sha256, pk_seed),
+                .seeded_sha2 = seeded(Sha2, pk_seed),
+            };
+        }
+
+        fn seeded(comptime H: type, pk_seed: *const [p.n]u8) H {
+            const padding: [H.block_length - p.n]u8 = @splat(0);
+            var hasher = H.init(.{});
+            hasher.update(pk_seed);
+            hasher.update(&padding);
+            return hasher;
         }
 
         pub fn f(self: *const Self, adrs: Address, m: *const [p.n]u8) [p.n]u8 {
-            return self.tweakedHash(Sha256, adrs, m);
+            return finish(self.seeded_sha256, adrs, m);
         }
 
         pub fn tL(self: *const Self, adrs: Address, m: []const u8) [p.n]u8 {
-            return self.tweakedHash(Sha2, adrs, m);
+            return finish(self.seeded_sha2, adrs, m);
         }
 
-        fn tweakedHash(self: *const Self, comptime H: type, adrs: Address, m: []const u8) [p.n]u8 {
-            const padding: [H.block_length - p.n]u8 = @splat(0);
-            var hasher = H.init(.{});
-            hasher.update(&self.pk_seed);
-            hasher.update(&padding);
+        // Without inlining, verifying can take 60% longer.
+        inline fn finish(seeded_hasher: anytype, adrs: Address, m: []const u8) [p.n]u8 {
+            var hasher = seeded_hasher;
             hasher.update(&adrs.compressed());
             hasher.update(m);
             return hasher.finalResult()[0..p.n].*;

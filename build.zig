@@ -42,4 +42,17 @@ pub fn build(b: *std.Build) void {
     run_sig_ver.addArg("sigVer");
     run_sig_ver.addPassthruArgs();
     b.step("test-sigver", "Run the NIST ACVP sigVer vectors").dependOn(&run_sig_ver.step);
+
+    const benchmark = b.addExecutable(.{
+        .name = "benchmark",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("tmp/benchmark.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{.{ .name = "zig_slh_dsa", .module = mod }},
+        }),
+    });
+    const run_benchmark = b.addRunArtifact(benchmark);
+    run_benchmark.addPassthruArgs();
+    b.step("benchmark", "Benchmark all the parameter sets").dependOn(&run_benchmark.step);
 }

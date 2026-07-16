@@ -171,7 +171,7 @@ pub fn SlhDsa(comptime p: Params) type {
 }
 
 test "sign and verify" {
-    inline for (.{ Params.sha2_128s, Params.shake_128f }) |p| {
+    inline for (.{ Params.sha2_128s, Params.turboshake_128f }) |p| {
         const S = SlhDsa(p);
         const kp = S.KeyPair.generateDeterministic(@splat(0x42));
         const sig = kp.sign("message", @splat(0x55));

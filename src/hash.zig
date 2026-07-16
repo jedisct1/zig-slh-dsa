@@ -11,7 +11,8 @@ const Params = @import("params.zig").Params;
 pub fn HashContext(comptime p: Params) type {
     return switch (p.hash_type) {
         .sha2 => Sha2Context(p),
-        .shake => ShakeContext(p),
+        .shake => KeccakContext(p, sha3.Shake256),
+        .turboshake => KeccakContext(p, if (p.n == 16) sha3.TurboShake128(null) else sha3.TurboShake256(null)),
     };
 }
 
@@ -88,7 +89,7 @@ fn Sha2Context(comptime p: Params) type {
     };
 }
 
-fn ShakeContext(comptime p: Params) type {
+fn KeccakContext(comptime p: Params, comptime Xof: type) type {
     return struct {
         const Self = @This();
 
@@ -101,7 +102,7 @@ fn ShakeContext(comptime p: Params) type {
         pub const f = tL;
 
         pub fn tL(self: *const Self, adrs: Address, m: []const u8) [p.n]u8 {
-            var hasher = sha3.Shake256.init(.{});
+            var hasher = Xof.init(.{});
             hasher.update(&self.pk_seed);
             hasher.update(&adrs.bytes);
             hasher.update(m);
@@ -111,7 +112,7 @@ fn ShakeContext(comptime p: Params) type {
         }
 
         pub fn prfMsg(sk_prf: *const [p.n]u8, opt_rand: *const [p.n]u8, m: []const []const u8) [p.n]u8 {
-            var hasher = sha3.Shake256.init(.{});
+            var hasher = Xof.init(.{});
             hasher.update(sk_prf);
             hasher.update(opt_rand);
             for (m) |part| hasher.update(part);
@@ -121,7 +122,7 @@ fn ShakeContext(comptime p: Params) type {
         }
 
         pub fn hMsg(self: *const Self, r: *const [p.n]u8, pk_root: *const [p.n]u8, m: []const []const u8, out: []u8) void {
-            var hasher = sha3.Shake256.init(.{});
+            var hasher = Xof.init(.{});
             hasher.update(r);
             hasher.update(&self.pk_seed);
             hasher.update(pk_root);

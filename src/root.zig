@@ -1,6 +1,8 @@
 //! SLH-DSA (FIPS 205), a signature scheme designed to stay secure against quantum computers.
 //!
 //! It only relies on hash functions. Keys are tiny, but signatures are large and slow to make.
+//!
+//! The TurboSHAKE variants are faster than the SHAKE ones, but they are not part of the standard.
 
 pub const Params = @import("params.zig").Params;
 pub const SlhDsa = @import("slhdsa.zig").SlhDsa;
@@ -18,6 +20,13 @@ pub const SlhDsaShake_192s = SlhDsa(.shake_192s);
 pub const SlhDsaShake_192f = SlhDsa(.shake_192f);
 pub const SlhDsaShake_256s = SlhDsa(.shake_256s);
 pub const SlhDsaShake_256f = SlhDsa(.shake_256f);
+
+pub const SlhDsaTurboShake_128s = SlhDsa(.turboshake_128s);
+pub const SlhDsaTurboShake_128f = SlhDsa(.turboshake_128f);
+pub const SlhDsaTurboShake_192s = SlhDsa(.turboshake_192s);
+pub const SlhDsaTurboShake_192f = SlhDsa(.turboshake_192f);
+pub const SlhDsaTurboShake_256s = SlhDsa(.turboshake_256s);
+pub const SlhDsaTurboShake_256f = SlhDsa(.turboshake_256f);
 
 test {
     _ = @import("fors.zig");

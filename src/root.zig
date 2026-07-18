@@ -2,6 +2,11 @@
 //!
 //! It only relies on hash functions. Keys are tiny, but signatures are large and slow to make.
 //!
+//! The names of the schemes tell the hash function, the security level, and what they are optimized for:
+//!
+//! - `s` makes signatures smaller.
+//! - `f` makes signing faster.
+//!
 //! The TurboSHAKE variants are faster than the SHAKE ones, but they are not part of the standard.
 
 pub const Params = @import("params.zig").Params;

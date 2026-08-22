@@ -9,10 +9,10 @@ const Params = @import("params.zig").Params;
 
 /// WOTS+ one-time signatures. A key must never sign two different messages.
 pub fn Wots(comptime p: Params) type {
-    const Digit = u4;
+    const Digit = @Int(.unsigned, p.lg_w);
     const max_digit = math.maxInt(Digit);
-    const msg_len = 2 * p.n;
-    const checksum_len = 3;
+    const msg_len = @divExact(8 * p.n, p.lg_w);
+    const checksum_len = math.log_int(u32, max_digit + 1, msg_len * max_digit) + 1;
     const len = msg_len + checksum_len;
 
     return struct {
@@ -67,11 +67,11 @@ pub fn Wots(comptime p: Params) type {
             var digits: [len]Digit = undefined;
             var checksum: u32 = 0;
             for (digits[0..msg_len], 1..) |*digit, i| {
-                digit.* = mem.readPackedInt(Digit, msg, 8 * p.n - i * @bitSizeOf(Digit), .big);
+                digit.* = mem.readPackedInt(Digit, msg, 8 * p.n - i * p.lg_w, .big);
                 checksum += max_digit - digit.*;
             }
             for (digits[msg_len..], 1..) |*digit, i| {
-                digit.* = @truncate(checksum >> @intCast((checksum_len - i) * @bitSizeOf(Digit)));
+                digit.* = @truncate(checksum >> @intCast((checksum_len - i) * p.lg_w));
             }
             return digits;
         }

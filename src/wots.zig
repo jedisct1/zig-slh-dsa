@@ -79,7 +79,7 @@ pub fn Wots(comptime p: Params) type {
 }
 
 test "wots checksum" {
-    const W = Wots(.sha2_128s);
-    try testing.expectEqualSlices(u4, &.{ 1, 14, 0 }, W.toDigits(&@splat(0x00))[32..]);
-    try testing.expectEqualSlices(u4, &.{ 0, 0, 0 }, W.toDigits(&@splat(0xff))[32..]);
+    const W = Wots(.sha2_rls_128);
+    try testing.expectEqualSlices(u2, &.{ 3, 0, 0, 0 }, W.toDigits(&@splat(0x00))[64..]);
+    try testing.expectEqualSlices(u2, &.{ 0, 0, 0, 0 }, W.toDigits(&@splat(0xff))[64..]);
 }

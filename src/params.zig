@@ -40,6 +40,10 @@ pub const Params = struct {
     pub const turboshake_256s: Params = .init(.turboshake, 32, 64, 8, 14, 22, 4);
     pub const turboshake_256f: Params = .init(.turboshake, 32, 68, 17, 9, 35, 4);
 
+    pub const sha2_rls_128: Params = .init(.sha2, 16, 22, 1, 24, 6, 2);
+    pub const sha2_rls_192: Params = .init(.sha2, 24, 21, 1, 25, 9, 3);
+    pub const sha2_rls_256: Params = .init(.sha2, 32, 21, 1, 25, 12, 2);
+
     pub fn init(hash_type: HashType, n: u32, h: u32, d: u32, a: u32, k: u32, lg_w: u32) Params {
         return .{ .hash_type = hash_type, .n = n, .h = h, .d = d, .a = a, .k = k, .lg_w = lg_w };
     }

@@ -6,6 +6,7 @@
 //!
 //! - `s` makes signatures smaller.
 //! - `f` makes signing faster.
+//! - `Rls` makes signatures even smaller, but signing is very slow, and a key must not sign more than 2^24 messages.
 //!
 //! The TurboSHAKE variants are faster than the SHAKE ones, but they are not part of the standard.
 
@@ -32,6 +33,10 @@ pub const SlhDsaTurboShake_192s = SlhDsa(.turboshake_192s);
 pub const SlhDsaTurboShake_192f = SlhDsa(.turboshake_192f);
 pub const SlhDsaTurboShake_256s = SlhDsa(.turboshake_256s);
 pub const SlhDsaTurboShake_256f = SlhDsa(.turboshake_256f);
+
+pub const SlhDsaSha2_Rls128 = SlhDsa(.sha2_rls_128);
+pub const SlhDsaSha2_Rls192 = SlhDsa(.sha2_rls_192);
+pub const SlhDsaSha2_Rls256 = SlhDsa(.sha2_rls_256);
 
 test {
     _ = @import("fors.zig");

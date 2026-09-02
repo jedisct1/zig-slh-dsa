@@ -38,6 +38,10 @@ pub const SlhDsaSha2_Rls128 = SlhDsa(.sha2_rls_128);
 pub const SlhDsaSha2_Rls192 = SlhDsa(.sha2_rls_192);
 pub const SlhDsaSha2_Rls256 = SlhDsa(.sha2_rls_256);
 
+pub const SlhDsaShake_Rls128 = SlhDsa(.shake_rls_128);
+pub const SlhDsaShake_Rls192 = SlhDsa(.shake_rls_192);
+pub const SlhDsaShake_Rls256 = SlhDsa(.shake_rls_256);
+
 test {
     _ = @import("fors.zig");
     _ = @import("slhdsa.zig");

@@ -192,3 +192,27 @@ test "random key, long message and context" {
     try testing.expectError(error.SignatureVerificationFailed, sig.verifyWithContext(&msg, kp.public_key, &long_context));
     try testing.expectError(error.ContextTooLong, kp.signWithContext(&msg, null, &long_context));
 }
+
+test "encoded sizes" {
+    const cases = .{
+        .{ "128s", 32, 64, 7856 },
+        .{ "128f", 32, 64, 17088 },
+        .{ "192s", 48, 96, 16224 },
+        .{ "192f", 48, 96, 35664 },
+        .{ "256s", 64, 128, 29792 },
+        .{ "256f", 64, 128, 49856 },
+        .{ "rls_128", 32, 64, 3856 },
+        .{ "rls_192", 48, 96, 7752 },
+        .{ "rls_256", 64, 128, 14944 },
+    };
+    inline for (cases) |case| {
+        inline for (.{ "sha2_", "shake_", "turboshake_" }) |family| {
+            if (@hasDecl(Params, family ++ case[0])) {
+                const S = SlhDsa(@field(Params, family ++ case[0]));
+                try testing.expectEqual(case[1], S.PublicKey.encoded_length);
+                try testing.expectEqual(case[2], S.SecretKey.encoded_length);
+                try testing.expectEqual(case[3], S.Signature.encoded_length);
+            }
+        }
+    }
+}

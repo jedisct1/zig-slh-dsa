@@ -8,6 +8,18 @@
 //! - `f` makes signing faster.
 //! - `Rls` makes signatures even smaller, but signing is very slow, and a key must not sign more than 2^24 messages.
 //!
+//! Sizes are in bytes:
+//!
+//! ```
+//! +-------+------------+------------+-------------+-------------+---------------+
+//! | Level | Public key | Secret key | s signature | f signature | Rls signature |
+//! +-------+------------+------------+-------------+-------------+---------------+
+//! | 128   | 32         | 64         | 7856        | 17088       | 3856          |
+//! | 192   | 48         | 96         | 16224       | 35664       | 7752          |
+//! | 256   | 64         | 128        | 29792       | 49856       | 14944         |
+//! +-------+------------+------------+-------------+-------------+---------------+
+//! ```
+//!
 //! The TurboSHAKE variants are faster than the SHAKE ones, but they are not part of the standard.
 
 pub const Params = @import("params.zig").Params;

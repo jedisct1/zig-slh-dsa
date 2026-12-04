@@ -4,19 +4,19 @@ pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
 
-    const mod = b.addModule("zig_slh_dsa", .{
+    const mod = b.addModule("slh_dsa", .{
         .root_source_file = b.path("src/root.zig"),
         .target = target,
         .optimize = optimize,
     });
 
     const exe = b.addExecutable(.{
-        .name = "zig_slh_dsa",
+        .name = "slh_dsa",
         .root_module = b.createModule(.{
             .root_source_file = b.path("src/main.zig"),
             .target = target,
             .optimize = optimize,
-            .imports = &.{.{ .name = "zig_slh_dsa", .module = mod }},
+            .imports = &.{.{ .name = "slh_dsa", .module = mod }},
         }),
     });
     b.installArtifact(exe);
@@ -49,7 +49,7 @@ pub fn build(b: *std.Build) void {
             .root_source_file = b.path("tmp/benchmark.zig"),
             .target = target,
             .optimize = optimize,
-            .imports = &.{.{ .name = "zig_slh_dsa", .module = mod }},
+            .imports = &.{.{ .name = "slh_dsa", .module = mod }},
         }),
     });
     const run_benchmark = b.addRunArtifact(benchmark);

@@ -1,6 +1,6 @@
 const std = @import("std");
 const Io = std.Io;
-const Scheme = @import("zig_slh_dsa").SlhDsaSha2_128s;
+const Scheme = @import("slh_dsa").SlhDsaSha2_128s;
 
 pub fn main(init: std.process.Init) !void {
     const io = init.io;

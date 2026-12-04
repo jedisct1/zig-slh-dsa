@@ -39,7 +39,17 @@ pub fn Merkle(comptime p: Params) type {
 
                 var left = current;
                 var right = sibling;
-                timing_safe.conditionalSwap([p.n]u8, .fromBool((index >> @intCast(height)) & 1 != 0), &left, &right);
+                const is_right = (index >> @intCast(height)) & 1 != 0;
+                if (@hasDecl(timing_safe, "conditionalSwap")) {
+                    timing_safe.conditionalSwap([p.n]u8, .fromBool(is_right), &left, &right);
+                } else {
+                    const mask = @as(u8, 0) -% @intFromBool(is_right);
+                    for (&left, &right) |*l, *r| {
+                        const diff = (l.* ^ r.*) & mask;
+                        l.* ^= diff;
+                        r.* ^= diff;
+                    }
+                }
                 current = ctx.tL(node_adrs, &(left ++ right));
             }
             return current;

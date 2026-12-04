@@ -21,6 +21,14 @@
 //! ```
 //!
 //! The TurboSHAKE variants are faster than the SHAKE ones, but they are not part of the standard.
+//!
+//! ```zig
+//! const slhdsa = @import("zig_slh_dsa");
+//!
+//! const kp = slhdsa.SlhDsaSha2_128s.KeyPair.generate(io);
+//! const sig = kp.sign("Hello, post-quantum world!", null);
+//! try sig.verify("Hello, post-quantum world!", kp.public_key);
+//! ```
 
 pub const Params = @import("params.zig").Params;
 pub const SlhDsa = @import("slhdsa.zig").SlhDsa;

@@ -95,3 +95,25 @@ test "NIST ACVP SLH-DSA-SHAKE-256f - tcId 100" {
         "186e393b630f745ec4022452b4496eeacc4b6554f91db5fc87ba0e524cfd763f",
     );
 }
+
+test "NIST ACVP SLH-DSA-SHA2-128f with SHA3-224 - tcId 10" {
+    const S = SlhDsa(.sha2_128f);
+    const Sha3_224 = crypto.hash.sha3.Sha3_224;
+
+    var sk: S.SecretKey = undefined;
+    _ = try fmt.hexToBytes(&sk.bytes, "96ABA6CC15FE87FD9054C9342009CDC520CB389DFBDA4D6B89241E780E1FE9E1B9AB1BBE519DCC3BE1DE172B69AC7930F8B34EB95B63295AA3BEB4B87947D056");
+    const kp: S.KeyPair = .fromSecretKey(sk);
+
+    var ctx: [55]u8 = undefined;
+    _ = try fmt.hexToBytes(&ctx, "0DA79B0F7E984E9821D711BE3C47BE7ADE15CC481E0220CAB2D1C740C2CEE7AF9E13F8C059C78029F88A5B79A0814BE49665954A812013");
+
+    var msg_digest: [Sha3_224.digest_length]u8 = undefined;
+    Sha3_224.hash("\x05", &msg_digest, .{});
+
+    const sig = try kp.signPrehashed(Sha3_224, msg_digest, null, &ctx);
+    try sig.verifyPrehashed(Sha3_224, msg_digest, kp.public_key, &ctx);
+
+    var digest: [32]u8 = undefined;
+    crypto.hash.sha2.Sha256.hash(&sig.bytes, &digest, .{});
+    try testing.expectEqualStrings("da0424dcba5fcdb4421cde9b829dbf4ad46cb74e173546ef5dfcec3c0bfea55d", &fmt.bytesToHex(digest, .lower));
+}

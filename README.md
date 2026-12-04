@@ -26,6 +26,15 @@ Keys and signatures can be serialized and loaded back with `toBytes()` and `from
 
 If you want signatures to be scoped to a specific purpose, use `signWithContext()` and `verifyWithContext()`.
 
+For messages that are too large to fit in memory, hash them first, then use `signPrehashed()` and `verifyPrehashed()` on the digest:
+
+```zig
+const Sha256 = std.crypto.hash.sha2.Sha256;
+
+const signature = try key_pair.signPrehashed(Sha256, digest, null, "");
+try signature.verifyPrehashed(Sha256, digest, key_pair.public_key, "");
+```
+
 ## Choosing a variant
 
 If you are not sure which variant to pick, start with `SlhDsaSha2_128s` for smaller signatures or `SlhDsaSha2_128f` for faster signing.

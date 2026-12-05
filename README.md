@@ -1,6 +1,6 @@
 # zig-slh-dsa
 
-A Zig module for SLH-DSA (also known as SPHINCS+), a digital signature scheme designed to stay secure even against quantum computers and AI models.
+A Zig module implementing SLH-DSA (also known as SPHINCS+), a digital signature scheme designed to stay secure even against quantum computers and AI models.
 
 Unlike traditional schemes such as Ed25519, SLH-DSA produces pretty large signatures and takes longer to sign, but it keeps public and secret keys very small.
 

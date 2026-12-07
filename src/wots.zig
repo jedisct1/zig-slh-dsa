@@ -21,44 +21,43 @@ pub fn Wots(comptime p: Params) type {
         pub const Signature = [len][p.n]u8;
 
         pub fn pkGen(ctx: *const Hash, sk_seed: *const [p.n]u8, adrs: Address) [p.n]u8 {
-            const ends = signDigits(ctx, @splat(max_digit), sk_seed, adrs);
-            return ctx.tL(adrs.withType(.wots_pk), @ptrCast(&ends));
+            var nodes = secrets(ctx, sk_seed, adrs);
+            advance(ctx, &nodes, @splat(0), @splat(max_digit), adrs);
+            return ctx.tL(adrs.withType(.wots_pk), @ptrCast(&nodes));
         }
 
         pub fn sign(ctx: *const Hash, msg: *const [p.n]u8, sk_seed: *const [p.n]u8, adrs: Address) Signature {
-            return signDigits(ctx, toDigits(msg), sk_seed, adrs);
-        }
-
-        pub fn pkFromSig(ctx: *const Hash, sig: *const Signature, msg: *const [p.n]u8, adrs: Address) [p.n]u8 {
-            var chain_adrs = adrs;
-            var ends: Signature = undefined;
-            for (&ends, sig, toDigits(msg), 0..) |*end, start, digit, i| {
-                chain_adrs.setChainAddress(@intCast(i));
-                end.* = chain(ctx, start, digit, max_digit, chain_adrs);
-            }
-            return ctx.tL(adrs.withType(.wots_pk), @ptrCast(&ends));
-        }
-
-        fn signDigits(ctx: *const Hash, digits: [len]Digit, sk_seed: *const [p.n]u8, adrs: Address) Signature {
-            var sk_adrs = adrs.withType(.wots_prf);
-            var chain_adrs = adrs;
-            var sig: Signature = undefined;
-            for (&sig, digits, 0..) |*end, digit, i| {
-                sk_adrs.setChainAddress(@intCast(i));
-                chain_adrs.setChainAddress(@intCast(i));
-                end.* = chain(ctx, ctx.f(sk_adrs, sk_seed), 0, digit, chain_adrs);
-            }
+            var sig = secrets(ctx, sk_seed, adrs);
+            advance(ctx, &sig, @splat(0), toDigits(msg), adrs);
             return sig;
         }
 
-        fn chain(ctx: *const Hash, start: [p.n]u8, from: usize, to: usize, adrs: Address) [p.n]u8 {
-            var hash_adrs = adrs;
-            var current = start;
-            for (from..to) |i| {
-                hash_adrs.setHashAddress(@intCast(i));
-                current = ctx.f(hash_adrs, &current);
+        pub fn pkFromSig(ctx: *const Hash, sig: *const Signature, msg: *const [p.n]u8, adrs: Address) [p.n]u8 {
+            var nodes = sig.*;
+            advance(ctx, &nodes, toDigits(msg), @splat(max_digit), adrs);
+            return ctx.tL(adrs.withType(.wots_pk), @ptrCast(&nodes));
+        }
+
+        fn secrets(ctx: *const Hash, sk_seed: *const [p.n]u8, adrs: Address) Signature {
+            var sk_adrs = adrs.withType(.wots_prf);
+            var nodes: Signature = undefined;
+            for (&nodes, 0..) |*node, i| {
+                sk_adrs.setChainAddress(@intCast(i));
+                node.* = ctx.f(sk_adrs, sk_seed);
             }
-            return current;
+            return nodes;
+        }
+
+        fn advance(ctx: *const Hash, nodes: *Signature, from: [len]Digit, to: [len]Digit, adrs: Address) void {
+            var hash_adrs = adrs;
+            for (0..max_digit) |step| {
+                hash_adrs.setHashAddress(@intCast(step));
+                for (nodes, from, to, 0..) |*node, start, end, i| {
+                    if (step < start or step >= end) continue;
+                    hash_adrs.setChainAddress(@intCast(i));
+                    node.* = ctx.f(hash_adrs, node);
+                }
+            }
         }
 
         /// Splits a message into digits, followed by a checksum.

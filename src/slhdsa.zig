@@ -5,6 +5,7 @@ const mem = std.mem;
 const sha2 = crypto.hash.sha2;
 const sha3 = crypto.hash.sha3;
 const testing = std.testing;
+const timing_safe = crypto.timing_safe;
 
 const Address = @import("address.zig").Address;
 const HashContext = @import("hash.zig").HashContext;
@@ -126,7 +127,7 @@ pub fn SlhDsa(comptime p: Params) type {
             /// Pass random bytes as noise to better resist side-channel attacks, or null to always get the same signature for a given message.
             ///
             /// A hardware glitch while signing can weaken the key.
-            /// Set `side_channels_mitigations` to `.full` in `std_options` to catch one-off glitches, but signing will take twice as long.
+            /// Set `side_channels_mitigations` to `.full` in `std_options` to catch glitches before a bad signature goes out, but signing will take about twice as long.
             pub fn sign(kp: KeyPair, msg: []const u8, noise: ?[noise_length]u8) Signature {
                 return kp.signWithContext(msg, noise, "") catch unreachable;
             }
@@ -151,11 +152,16 @@ pub fn SlhDsa(comptime p: Params) type {
                 if (context.len > 255) return error.ContextTooLong;
 
                 var sig = kp.signOnce(oid, msg, noise, context);
-                while (std.options.side_channels_mitigations == .full) {
+                if (std.options.side_channels_mitigations != .full) return sig;
+                while (true) {
                     const previous = sig;
-                    sig = kp.signOnce(oid, msg, noise, context);
-                    if (mem.eql(u8, &previous.bytes, &sig.bytes)) break;
+                    var pass_kp = kp;
+                    mem.doNotOptimizeAway(&pass_kp);
+                    sig = pass_kp.signOnce(oid, msg, noise, context);
+                    if (timing_safe.eql([Signature.encoded_length]u8, previous.bytes, sig.bytes)) break;
                 }
+                sig.verifyInternal(oid, msg, kp.secret_key.publicKey(), context) catch
+                    @panic("SLH-DSA: the new signature doesn't verify, either the secret key is corrupted or the hardware is faulty");
                 return sig;
             }
 

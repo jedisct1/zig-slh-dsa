@@ -53,10 +53,29 @@ fn Sha2Context(comptime p: Params) type {
             return finish(self.seeded_sha2, adrs, m);
         }
 
-        // Without inlining, verifying can take 60% longer.
+        // explicit inline is required here, without it verifying can take 60% longer.
         inline fn finish(seeded_hasher: anytype, adrs: Address, m: []const u8) [p.n]u8 {
+            const H = @TypeOf(seeded_hasher);
+            const Length = if (H.block_length == 64) u64 else u128;
+            const adrs_c = adrs.compressed();
+            const len = adrs_c.len + m.len;
+
+            if (len + 1 + @sizeOf(Length) <= H.block_length) { // short input -> directly process the single block
+                var block: [H.block_length]u8 = @splat(0);
+                block[0..adrs_c.len].* = adrs_c;
+                @memcpy(block[adrs_c.len..][0..m.len], m);
+                block[len] = 0x80;
+                mem.writeInt(Length, block[H.block_length - @sizeOf(Length) ..], 8 * (H.block_length + len), .big);
+
+                var hasher: H = .{ .s = seeded_hasher.s };
+                hasher.update(&block);
+                var state = hasher.s;
+                for (&state) |*word| word.* = mem.nativeToBig(@TypeOf(word.*), word.*);
+                return mem.asBytes(&state)[0..p.n].*;
+            }
+
             var hasher = seeded_hasher;
-            hasher.update(&adrs.compressed());
+            hasher.update(&adrs_c);
             hasher.update(m);
             return hasher.finalResult()[0..p.n].*;
         }
